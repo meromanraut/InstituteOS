@@ -1,0 +1,91 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import { User } from '../entity/user.entity.js';
+import { UpdateUserDto } from './dto/update.user.dto.js';
+
+import { removePassword } from '../utils/remove.password.js';
+import {
+  UserListResponseDto,
+  UserResponseDto,
+} from './dto/userResponse.dto.js';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
+
+  async findAll(): Promise<UserListResponseDto> {
+    const users = await this.userRepository.find();
+    if (!users) {
+      throw new NotFoundException('No User Found');
+    }
+    const safeUser = users.map((element) => {
+      return removePassword(element);
+    });
+
+    return { message: 'User Found Successfully', userList: safeUser };
+  }
+  async findMe(
+    id: string,
+  ): Promise<{ message: string; userList: UserResponseDto }> {
+    const user = await this.userRepository.findOne({
+      where: { id: id },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    const safeUser = removePassword(user);
+    return { message: 'User Profile:', userList: safeUser };
+  }
+
+  async findOne(
+    id: string,
+  ): Promise<{ message: string; userList: UserResponseDto }> {
+    const user = await this.userRepository.findOne({
+      where: { id: id },
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+    const safeUser = removePassword(user);
+    return { message: 'User Found Successfully', userList: safeUser };
+  }
+
+  async update(
+    id: string,
+    updateUserDto: UpdateUserDto,
+  ): Promise<{ message: string }> {
+    const user = await this.userRepository.findOne({
+      where: { id: id },
+    });
+
+    if (!user) {
+      throw new NotFoundException('No User Found');
+    }
+
+    await this.userRepository.update(id, updateUserDto);
+
+    return {
+      message: 'User Updated Successfully',
+    };
+  }
+
+  async remove(id: string): Promise<{ message: string }> {
+    const user = await this.userRepository.findOne({
+      where: { id: id },
+    });
+
+    if (!user) {
+      throw new NotFoundException('No User Found');
+    }
+
+    await this.userRepository.delete(user.id);
+
+    return {
+      message: 'User deleted successfully',
+    };
+  }
+}

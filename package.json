@@ -1,0 +1,13 @@
+{
+  "name": "instituteos",
+  "private": true,
+  "scripts": {
+    "setup": "node scripts/setup.mjs && npm ci --prefix backend && npm ci --prefix frontend",
+    "db": "docker compose --env-file backend/.env -f database/compose.yml up -d --wait",
+    "stop": "docker compose --env-file backend/.env -f database/compose.yml stop",
+    "seed": "npm run build --prefix backend && npm run seed --prefix backend",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "test": "npm test --prefix backend"
+  }
+}

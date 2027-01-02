@@ -1,3 +1,4 @@
+import { paginate, EnrollmentsQuery } from '../common/list.js';
 import {
   BadRequestException,
   ConflictException,
@@ -44,6 +45,29 @@ export class EnrollmentsService {
 
   // CREATE ENROLLMENT
   // Creates a Student <-> Course relationship
+  async findAll(q: EnrollmentsQuery, actor: { id: string; role: UserRole }) {
+    const qb = this.enrollmentRepository.createQueryBuilder('r');
+    qb.innerJoin('r.student', 's')
+      .innerJoin('r.course', 'c')
+      .addSelect(['s.id', 's.user_name', 'c.id', 'c.name']);
+    qb.addSelect('s.email');
+    if (actor.role === UserRole.TEACHER)
+      qb.innerJoin('c.teacher', 'assigned', 'assigned.id = :actorId', {
+        actorId: actor.id,
+      });
+    if (q.courseId) qb.andWhere('c.id = :courseId', { courseId: q.courseId });
+    if (q.studentId)
+      qb.andWhere('s.id = :studentId', { studentId: q.studentId });
+    if (q.status) qb.andWhere('r.status = :status', { status: q.status });
+    return paginate(
+      qb,
+      q,
+      ['enrollment_date', 'status', 'id'],
+      ['s.user_name', 's.email', 'c.name'],
+      'DESC',
+    );
+  }
+
   async create(createEnrollmentDto: CreateEnrollmentDto) {
     const { studentId, courseId, status } = createEnrollmentDto;
 

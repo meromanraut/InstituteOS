@@ -1,4 +1,6 @@
+import { UsersQuery, ApiPage } from '../common/list.js';
 import {
+  Query,
   Body,
   Controller,
   Delete,
@@ -13,10 +15,7 @@ import { UpdateUserDto } from './dto/update.user.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt.guard.js';
 import { Roles } from '../auth/decorators/role.decorator.js';
 import { UserRole } from '../common/enum/user.role.enum.js';
-import {
-  UserResponseDto,
-  UserListResponseDto,
-} from './dto/userResponse.dto.js';
+import { UserResponseDto } from './dto/userResponse.dto.js';
 import { RoleGuard } from '../auth/guards/role.guard.js';
 import {
   ApiBadRequestResponse,
@@ -41,10 +40,7 @@ export class UsersController {
     description:
       'Returns users stored in the system. Requires ADMIN or TEACHER role.',
   })
-  @ApiOkResponse({
-    description: 'Users fetched successfully.',
-    type: UserListResponseDto,
-  })
+  @ApiPage()
   @ApiUnauthorizedResponse({
     description: 'Missing or invalid access token.',
   })
@@ -54,8 +50,8 @@ export class UsersController {
   @UseGuards(JwtAuthGuard, RoleGuard)
   @Roles(UserRole.ADMIN, UserRole.TEACHER)
   @Get()
-  findAll() {
-    return this.usersService.findAll();
+  findAll(@Query() q: UsersQuery) {
+    return this.usersService.findAll(q);
   }
 
   @Get('me')

@@ -1,6 +1,8 @@
+import { CoursesQuery, ApiPage } from '../common/list.js';
 import { CoursesService } from './courses.service.js';
 
 import {
+  Query,
   Body,
   Controller,
   Delete,
@@ -62,13 +64,11 @@ export class CoursesController {
     summary: 'Get all courses',
     description: 'Returns all courses available in the institute.',
   })
-  @ApiOkResponse({
-    description: 'Courses fetched successfully.',
-  })
+  @ApiPage()
   // GET ALL COURSES
   @Get()
-  findAll() {
-    return this.coursesService.findAll();
+  findAll(@Query() q: CoursesQuery) {
+    return this.coursesService.findAll(q);
   }
 
   @ApiOperation({

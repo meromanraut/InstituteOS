@@ -1,4 +1,6 @@
+import { PageQuery, ApiPage } from '../common/list.js';
 import {
+  Query,
   Body,
   Controller,
   Delete,
@@ -66,9 +68,7 @@ export class StudentsController {
     description:
       'Returns all users whose role is STUDENT. Accessible by ADMIN and TEACHER.',
   })
-  @ApiOkResponse({
-    description: 'Students fetched successfully.',
-  })
+  @ApiPage()
   @ApiUnauthorizedResponse({
     description: 'Authentication required.',
   })
@@ -79,8 +79,8 @@ export class StudentsController {
   // GET ALL STUDENTS
   @Get()
   @Roles(UserRole.ADMIN, UserRole.TEACHER)
-  findAll() {
-    return this.studentsService.findAll();
+  findAll(@Query() q: PageQuery) {
+    return this.studentsService.findAll(q);
   }
 
   @ApiOperation({

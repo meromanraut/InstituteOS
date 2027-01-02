@@ -1,3 +1,4 @@
+import { paginate, UsersQuery } from '../common/list.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -6,10 +7,7 @@ import { User } from '../entity/user.entity.js';
 import { UpdateUserDto } from './dto/update.user.dto.js';
 
 import { removePassword } from '../utils/remove.password.js';
-import {
-  UserListResponseDto,
-  UserResponseDto,
-} from './dto/userResponse.dto.js';
+import { UserResponseDto } from './dto/userResponse.dto.js';
 
 @Injectable()
 export class UsersService {
@@ -18,16 +16,15 @@ export class UsersService {
     private readonly userRepository: Repository<User>,
   ) {}
 
-  async findAll(): Promise<UserListResponseDto> {
-    const users = await this.userRepository.find();
-    if (!users) {
-      throw new NotFoundException('No User Found');
-    }
-    const safeUser = users.map((element) => {
-      return removePassword(element);
-    });
-
-    return { message: 'User Found Successfully', userList: safeUser };
+  async findAll(q: UsersQuery) {
+    const qb = this.userRepository.createQueryBuilder('r');
+    if (q.role) qb.andWhere('r.role = :role', { role: q.role });
+    return paginate(
+      qb,
+      q,
+      ['user_name', 'email', 'role', 'created_at', 'updated_at', 'id'],
+      ['r.user_name', 'r.email', 'r.phone'],
+    );
   }
   async findMe(
     id: string,

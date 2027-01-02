@@ -1,4 +1,6 @@
+import { AttendanceQuery, ApiPage } from '../common/list.js';
 import {
+  Query,
   Body,
   Controller,
   Get,
@@ -47,6 +49,12 @@ interface AuthenticatedRequest extends Request {
 @UseGuards(JwtAuthGuard, RoleGuard)
 export class AttendanceController {
   constructor(private readonly attendanceService: AttendanceService) {}
+  @Get() @ApiPage() @Roles(UserRole.ADMIN, UserRole.TEACHER) findAll(
+    @Query() q: AttendanceQuery,
+    @Req() req: { user: { id: string; role: UserRole } },
+  ) {
+    return this.attendanceService.findAll(q, req.user);
+  }
 
   @ApiOperation({
     summary: 'Mark student attendance',

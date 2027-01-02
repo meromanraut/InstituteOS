@@ -1,3 +1,4 @@
+import { paginate, AttendanceQuery } from '../common/list.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -37,6 +38,30 @@ export class AttendanceService {
   ) {}
 
   // MARK STUDENT ATTENDANCE
+  async findAll(q: AttendanceQuery, actor: { id: string; role: UserRole }) {
+    const qb = this.attendanceRepo.createQueryBuilder('r');
+    qb.innerJoinAndSelect('r.enrollment', 'en');
+    qb.innerJoin('en.student', 's')
+      .innerJoin('en.course', 'c')
+      .addSelect(['s.id', 's.user_name', 'c.id', 'c.name']);
+    if (actor.role === UserRole.TEACHER)
+      qb.innerJoin('c.teacher', 'assigned', 'assigned.id = :actorId', {
+        actorId: actor.id,
+      });
+    if (q.courseId) qb.andWhere('c.id = :courseId', { courseId: q.courseId });
+    if (q.studentId)
+      qb.andWhere('s.id = :studentId', { studentId: q.studentId });
+    if (q.status) qb.andWhere('r.status = :status', { status: q.status });
+    if (q.date) qb.andWhere('r.date = :date', { date: q.date });
+    return paginate(
+      qb,
+      q,
+      ['date', 'status', 'created_at', 'id'],
+      ['s.user_name', 'c.name'],
+      'DESC',
+    );
+  }
+
   async create(dto: CreateAttendance, requester: Requester) {
     // Find Student <-> Course enrollment
     const enrollment = await this.enrollmentRepo.findOne({

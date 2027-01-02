@@ -1,3 +1,4 @@
+import { paginate, CoursesQuery } from '../common/list.js';
 import {
   BadRequestException,
   Injectable,
@@ -52,8 +53,17 @@ export class CoursesService {
   }
 
   // READ ALL
-  async findAll() {
-    return this.courseRepository.find();
+  async findAll(q: CoursesQuery) {
+    const qb = this.courseRepository.createQueryBuilder('r');
+    qb.leftJoin('r.teacher', 'teacher');
+    if (q.teacherId)
+      qb.andWhere('teacher.id = :teacherId', { teacherId: q.teacherId });
+    return paginate(
+      qb,
+      q,
+      ['name', 'fee', 'duration', 'id'],
+      ['r.name', 'r.description', 'teacher.user_name'],
+    );
   }
 
   // GET COURSES ASSIGNED TO A TEACHER

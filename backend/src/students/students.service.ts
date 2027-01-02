@@ -1,3 +1,4 @@
+import { paginate, PageQuery } from '../common/list.js';
 import {
   ConflictException,
   Injectable,
@@ -49,18 +50,15 @@ export class StudentsService {
   }
 
   // GET ALL STUDENTS
-  async findAll() {
-    const students = await this.userRepository.find({
-      where: {
-        role: UserRole.STUDENT,
-      },
-    });
-
-    return {
-      success: true,
-      message: 'Students fetched successfully',
-      data: students.map((student) => removePassword(student)),
-    };
+  async findAll(q: PageQuery) {
+    const qb = this.userRepository.createQueryBuilder('r');
+    qb.where('r.role = :role', { role: UserRole.STUDENT });
+    return paginate(
+      qb,
+      q,
+      ['user_name', 'email', 'created_at', 'updated_at', 'id'],
+      ['r.user_name', 'r.email', 'r.phone'],
+    );
   }
 
   // GET ONE STUDENT

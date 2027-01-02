@@ -17,6 +17,7 @@ const request = async <T>(
   url: string,
   body?: unknown,
   headers: Record<string, string> = {},
+  full = false,
 ): Promise<T> => {
   const config = {
     method: method.toLowerCase(),
@@ -30,7 +31,7 @@ const request = async <T>(
 
   try {
     const res = await apiClient(config);
-    return res.data;
+    return full ? res.data : res.data.data;
   } catch (err) {
     const axiosError = err as AxiosError;
     const error: FetchError = new Error();
@@ -153,7 +154,33 @@ const postDownloadFile = async (
   }
 };
 
+export type Paged<T> = {
+  data: T[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrevious: boolean;
+  };
+};
+function page<T>(url: string) {
+  return request<Paged<T>>("GET", url, undefined, {}, true);
+}
+async function options<T>(url: string) {
+  const rows: T[] = [];
+  for (let n = 1; ; n++) {
+    const result = await page<T>(
+      url + (url.includes("?") ? "&" : "?") + "limit=100&page=" + n,
+    );
+    rows.push(...result.data);
+    if (!result.meta.hasNext) return rows;
+  }
+}
 export const fetchWrapper = {
+  page,
+  options,
   get: <T>(url: string, headers?: Record<string, string>) =>
     request<T>("GET", url, undefined, headers),
   post: <T>(url: string, body: unknown, headers?: Record<string, string>) =>

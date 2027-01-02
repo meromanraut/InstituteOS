@@ -1,4 +1,6 @@
+import { EnrollmentsQuery, ApiPage } from '../common/list.js';
 import {
+  Query,
   Body,
   Controller,
   Delete,
@@ -38,6 +40,15 @@ import {
 @UseGuards(JwtAuthGuard, RoleGuard)
 export class EnrollmentsController {
   constructor(private readonly enrollmentsService: EnrollmentsService) {}
+  @Get('enrollments')
+  @ApiPage()
+  @Roles(UserRole.ADMIN, UserRole.TEACHER)
+  findAll(
+    @Query() q: EnrollmentsQuery,
+    @Req() req: { user: { id: string; role: UserRole } },
+  ) {
+    return this.enrollmentsService.findAll(q, req.user);
+  }
 
   @ApiOperation({
     summary: 'Enroll a student in a course',

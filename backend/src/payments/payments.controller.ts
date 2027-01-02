@@ -1,3 +1,4 @@
+import { PaymentsQuery, ApiPage } from '../common/list.js';
 import { randomUUID } from 'node:crypto';
 import { JwtAuthGuard } from '../auth/guards/jwt.guard.js';
 import { RoleGuard } from '../auth/guards/role.guard.js';
@@ -25,7 +26,6 @@ import { EsewaPaymentDto } from './dto/esewa-payment.dto.js';
 import { EsewaService } from './esewa.service.js';
 import {
   ApiCreatedResponse,
-  ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
@@ -57,15 +57,13 @@ export class PaymentsController {
   @ApiOperation({
     summary: 'Get all payments',
   })
-  @ApiOkResponse({
-    description: 'Payments fetched successfully.',
-  })
+  @ApiPage()
 
   // Get all payments
   @Finance()
   @Get()
-  findAll() {
-    return this.paymentsService.findAll();
+  findAll(@Query() q: PaymentsQuery) {
+    return this.paymentsService.findAll(q);
   }
 
   @Finance()

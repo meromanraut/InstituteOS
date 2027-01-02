@@ -1,3 +1,8 @@
+import {
+  ApiResponseInterceptor,
+  ApiExceptionFilter,
+  failure,
+} from './common/http.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { ValidationPipe } from '@nestjs/common';
@@ -8,6 +13,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.use(cookieParser());
+  app.useGlobalInterceptors(new ApiResponseInterceptor());
+  app.useGlobalFilters(new ApiExceptionFilter());
   const web = process.env.WEB_ORIGIN || 'http://localhost:3000';
   const api =
     process.env.API_ORIGIN || 'http://localhost:' + (process.env.PORT || 4000);
@@ -22,7 +29,7 @@ async function bootstrap() {
         !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
         ![web, api].includes(req.headers.origin)
       )
-        return res.status(403).json({ message: 'Origin is not allowed' });
+        return res.status(403).json(failure(403, 'Origin is not allowed'));
       next();
     },
   );
@@ -46,7 +53,7 @@ async function bootstrap() {
         attempts.set(key, entry);
       }
       if (++entry.count > 30)
-        return res.status(429).json({ message: 'Try again in one minute.' });
+        return res.status(429).json(failure(429, 'Try again in one minute.'));
       next();
     },
   );
@@ -69,7 +76,7 @@ async function bootstrap() {
     .setDescription(
       'API documentation for the InstituteOS platform. Includes authentication, students, users, courses, enrollments, attendance, and payments.',
     )
-    .setVersion('1.0')
+    .setVersion('1.1')
     .addBearerAuth(
       {
         type: 'http',

@@ -1,3 +1,4 @@
+import { paginate, PaymentsQuery } from '../common/list.js';
 import { CreatePaymentDto, UpdatePaymentDto } from './dto/payment.dto.js';
 import { Enrollment } from '../entity/enrollment.entity.js';
 import { Course } from '../entity/course.entity.js';
@@ -31,12 +32,33 @@ export class PaymentsService {
     return await this.paymentRepository.save(payment);
   }
 
-  async findAll(): Promise<Payment[]> {
-    return await this.paymentRepository.find({
-      order: {
-        payment_date: 'DESC',
-      },
-    });
+  async findAll(q: PaymentsQuery) {
+    const qb = this.paymentRepository.createQueryBuilder('r');
+    qb.innerJoin('r.student', 's')
+      .innerJoin('r.course', 'c')
+      .addSelect(['s.id', 's.user_name', 'c.id', 'c.name']);
+    if (q.courseId) qb.andWhere('c.id = :courseId', { courseId: q.courseId });
+    if (q.studentId)
+      qb.andWhere('s.id = :studentId', { studentId: q.studentId });
+    if (q.status)
+      qb.andWhere('r.payment_status = :status', { status: q.status });
+    if (q.date) qb.andWhere('r.payment_date = :date', { date: q.date });
+    if (q.method)
+      qb.andWhere('r.payment_method = :method', { method: q.method });
+    return paginate(
+      qb,
+      q,
+      [
+        'payment_date',
+        'amount',
+        'payment_status',
+        'payment_method',
+        'payment_id',
+      ],
+      ['s.user_name', 'c.name', 'r.description'],
+      'DESC',
+      'payment_id',
+    );
   }
 
   async findByTransactionUuid(transactionUuid: string) {

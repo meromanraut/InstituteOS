@@ -267,3 +267,9 @@ nav button[aria-pressed="true"],
     font-size: 14px;
   }
 }
+.record-tools {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  align-items: end;
+  margin-bottom: 18px;
+  gap: 12px;
+}

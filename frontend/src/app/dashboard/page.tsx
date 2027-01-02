@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { fetchWrapper as api } from "@/lib/api-client";
@@ -10,20 +11,6 @@ type Person = {
   enrollment_status?: string;
 };
 type Course = { id: string; name: string; duration: string; fee: string };
-type RecordRow = {
-  id: string;
-  studentName: string;
-  date: string;
-  status: string;
-};
-type Payment = {
-  payment_id: number;
-  student_id: string;
-  course_id: string;
-  amount: string;
-  payment_status: string;
-  payment_method: string;
-};
 function useData<T>(path: string, enabled = true) {
   return useQuery({
     queryKey: [path],
@@ -66,9 +53,9 @@ export default function Page() {
       <main>
         <h2>Sign in to continue</h2>
         <p>{me.error?.message}</p>
-        <a className="btn" href="/login">
+        <Link className="btn" href="/login">
           Sign in
-        </a>
+        </Link>
       </main>
     );
   return <Workspace key={me.data.userList.id} me={me.data.userList} />;
@@ -88,36 +75,37 @@ function Workspace({ me }: { me: Person }) {
     [notice, notify] = useState(""),
     [busy, setBusy] = useState(false);
   const client = useQueryClient();
-  const users = useData<{ userList: Person[] }>("/users", admin);
-  const people = users.data?.userList ?? [];
-  const catalog = useData<Course[]>(
-    teacher ? "/courses/teacher/" + me.id : "/courses",
-    !student,
-  );
-  const mine = useData<{ data: { course: Course; status: string }[] }>(
+  const userPath = tab === "Courses" ? "/users?role=teacher" : "/students";
+  const users = useQuery({
+    queryKey: ["options", userPath],
+    queryFn: () => api.options<Person>(userPath),
+    enabled: admin && ["Courses", "Enrollments"].includes(tab),
+  });
+  const people = users.data ?? [];
+  const scoped = ["Enrollments", "Attendance", "Payments"].includes(tab);
+  const coursePath = teacher ? "/courses?teacherId=" + me.id : "/courses";
+  const catalog = useQuery({
+    queryKey: ["options", coursePath],
+    queryFn: () => api.options<Course>(coursePath),
+    enabled: scoped,
+  });
+  const mine = useData<{ course: Course; status: string }[]>(
     "/students/" + me.id + "/enrollments",
     student,
   );
-  const courses = student
-    ? (mine.data?.data.map((e) => e.course) ?? [])
-    : (catalog.data ?? []);
+  const courses = catalog.data ?? [];
   const active = courses.find((c) => c.id === course) ?? courses[0];
   const id = active?.id;
-  const roster = useData<{ data: { students: Person[] } }>(
+  const roster = useData<{ students: Person[] }>(
     "/courses/" + id + "/students",
     !!id && ["Payments", "Attendance", "Enrollments"].includes(tab),
   );
-  const members = roster.data?.data.students ?? [];
-  const records = useData<RecordRow[]>(
-    "/attendance/courses/" + id,
-    !!id && tab === "Attendance",
-  );
-  const payments = useData<Payment[]>("/payments", tab === "Payments");
+  const members = roster.data?.students ?? [];
   const balance = useData<{ outstanding_amount: number }>(
     "/payments/student/" + person + "/course/" + id + "/outStanding",
     !!id && !!person && tab === "Payments",
   );
-  const error = [users, catalog, mine, roster, records, payments, balance].find(
+  const error = [users, catalog, mine, roster, balance].find(
     (q) => q.isEnabled && q.error,
   )?.error;
   async function save(e: React.FormEvent<HTMLFormElement>) {
@@ -190,42 +178,12 @@ function Workspace({ me }: { me: Person }) {
           (p) => p.role === "student" && !members.some((m) => m.id === p.id),
         )
       : members.filter((p) => p.enrollment_status === "ACTIVE");
-  const rows: string[][] =
-    tab === "People"
-      ? people.map((p) => [p.user_name, p.email, p.role])
-      : tab === "Courses"
-        ? courses.map((c, i) => [
-            c.name,
-            c.duration,
-            money(c.fee),
-            mine.data?.data[i]?.status ?? "",
-          ])
-        : tab === "Enrollments"
-          ? members.map((p) => [
-              p.user_name,
-              p.email,
-              p.enrollment_status ?? "",
-            ])
-          : tab === "Attendance"
-            ? (records.data ?? []).map((r) => [r.studentName, r.date, r.status])
-            : tab === "Payments"
-              ? (payments.data ?? [])
-                  .filter((p) => p.course_id === id)
-                  .map((p) => [
-                    people.find((u) => u.id === p.student_id)?.user_name ??
-                      p.student_id,
-                    money(p.amount),
-                    p.payment_method,
-                    p.payment_status,
-                  ])
-              : [];
-  const scoped = ["Enrollments", "Attendance", "Payments"].includes(tab);
   return (
     <>
       <header>
-        <a className="brand" href="/">
+        <Link className="brand" href="/">
           InstituteOS
-        </a>
+        </Link>
         <button
           className="text"
           onClick={async () => {
@@ -411,23 +369,215 @@ function Workspace({ me }: { me: Person }) {
                 </form>
               </section>
             )}
-          {tab !== "Account" && (
-            <section>
-              <h3>
-                {tab} · {rows.length}
-              </h3>
-              {!rows.length && <p>No records to display.</p>}
-              {rows.map((row, i) => (
-                <div className="line" key={i}>
-                  {row.filter(Boolean).map((t, j) => (
-                    <span key={j}>{t}</span>
-                  ))}
-                </div>
-              ))}
-            </section>
-          )}
+          {tab !== "Account" &&
+            (student ? (
+              <section>
+                <h3>My courses</h3>
+                {mine.data?.map(({ course: c, status }) => (
+                  <div key={c.id} className="line">
+                    <span>{c.name}</span>
+                    <span>{c.duration}</span>
+                    <span>{money(c.fee)}</span>
+                    <span>{status}</span>
+                  </div>
+                ))}
+                {mine.data?.length === 0 && <p>No records to display.</p>}
+              </section>
+            ) : (
+              (!scoped || id) && (
+                <Records
+                  key={tab + (scoped ? id : "")}
+                  tab={tab}
+                  courseId={scoped ? id : undefined}
+                  teacherId={teacher ? me.id : undefined}
+                />
+              )
+            ))}
         </div>
       </main>
     </>
+  );
+}
+type Entry = {
+  id?: string | number;
+  payment_id?: number;
+  student?: Person;
+  enrollment?: { student: Person };
+  user_name?: string;
+  role?: string;
+  email?: string;
+  name?: string;
+  duration?: string;
+  status?: string;
+  date?: string;
+  payment_status?: string;
+  payment_method?: string;
+  fee?: string;
+  amount?: string;
+};
+type View = {
+  path: string;
+  sort: string[];
+  filters?: string[];
+  desc?: boolean;
+  row: (e: Entry) => Array<string | undefined>;
+};
+const views: Record<string, View> = {
+  People: {
+    path: "/users",
+    sort: ["user_name", "email", "role", "created_at"],
+    filters: ["admin", "student", "teacher", "staff"],
+    row: (e) => [e.user_name, e.email, e.role],
+  },
+  Courses: {
+    path: "/courses",
+    sort: ["name", "duration", "fee"],
+    row: (e) => [e.name, e.duration, money(e.fee!)],
+  },
+  Enrollments: {
+    path: "/enrollments",
+    sort: ["enrollment_date", "status"],
+    desc: true,
+    filters: ["ACTIVE", "DROPPED", "SUSPEND", "COMPLETED"],
+    row: (e) => [e.student?.user_name, e.student?.email, e.status],
+  },
+  Attendance: {
+    path: "/attendance",
+    sort: ["date", "status"],
+    desc: true,
+    filters: ["PRESENT", "ABSENT", "LATE"],
+    row: (e) => [e.enrollment?.student.user_name, e.date, e.status],
+  },
+  Payments: {
+    path: "/payments",
+    sort: ["payment_date", "amount", "payment_status", "payment_method"],
+    desc: true,
+    filters: ["PAID", "PENDING"],
+    row: (e) => [
+      e.student?.user_name,
+      money(e.amount!),
+      e.payment_method,
+      e.payment_status,
+    ],
+  },
+};
+function Records({
+  tab,
+  courseId,
+  teacherId,
+}: {
+  tab: string;
+  courseId?: string;
+  teacherId?: string;
+}) {
+  const view = views[tab];
+  const [page, setPage] = useState(1);
+  const [options, setOptions] = useState({
+    search: "",
+    sortBy: view.sort[0],
+    order: view.desc ? "DESC" : "ASC",
+    filter: "",
+  });
+  const { filter, ...rest } = options;
+  const params = new URLSearchParams({
+    ...rest,
+    page: String(page),
+    limit: "10",
+  });
+  if (courseId) params.set("courseId", courseId);
+  if (teacherId && tab === "Courses") params.set("teacherId", teacherId);
+  if (filter) params.set(tab === "People" ? "role" : "status", filter);
+  const path = view.path + "?" + params;
+  const { data, error, isLoading } = useQuery({
+    queryKey: ["records", path],
+    queryFn: () => api.page<Entry>(path),
+  });
+  const meta = data?.meta;
+  return (
+    <section>
+      <h3>
+        {tab}
+        {meta && " · " + meta.total}
+      </h3>
+      <form
+        className="record-tools"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const fields = new FormData(event.currentTarget);
+          setOptions({
+            search: String(fields.get("search")).trim(),
+            sortBy: String(fields.get("sortBy")),
+            order: String(fields.get("order")),
+            filter: String(fields.get("filter") ?? ""),
+          });
+          setPage(1);
+        }}
+      >
+        <label>
+          Search
+          <input
+            type="search"
+            name="search"
+            maxLength={100}
+            placeholder={tab === "Courses" ? "Course or teacher" : "Name"}
+          />
+        </label>
+        {view.filters && (
+          <label>
+            {tab === "People" ? "Role" : "Status"}
+            <select name="filter">
+              <option value="">All</option>
+              {view.filters.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          Sort by
+          <select name="sortBy">
+            {view.sort.map((v) => (
+              <option value={v} key={v}>
+                {v.replaceAll("_", " ")}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Order
+          <select name="order" defaultValue={options.order}>
+            <option value="ASC">Ascending</option>
+            <option value="DESC">Descending</option>
+          </select>
+        </label>
+        <button>Apply</button>
+      </form>
+      {isLoading && <p role="status">Loading…</p>}
+      {error && <p role="alert">{error.message}</p>}
+      {data?.data.length === 0 && <p>No matching records.</p>}
+      {data?.data.map((e) => (
+        <div className="line" key={e.id ?? e.payment_id}>
+          {view.row(e).map((v, i) => (
+            <span key={i}>{v}</span>
+          ))}
+        </div>
+      ))}
+      {meta && (meta.totalPages > 1 || page > 1) && (
+        <div className="line">
+          <button
+            disabled={!meta.hasPrevious}
+            onClick={() => setPage(page - 1)}
+          >
+            Previous
+          </button>
+          <span aria-live="polite">
+            Page {page} of {meta.totalPages}
+          </span>
+          <button disabled={!meta.hasNext} onClick={() => setPage(page + 1)}>
+            Next
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
